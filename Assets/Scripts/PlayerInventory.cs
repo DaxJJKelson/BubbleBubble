@@ -10,6 +10,9 @@ public class PlayerInventory : MonoBehaviour
     public int yellowCount = 0;
     public int greenCount = 0;
 
+    [Header("Potion Recipes")]
+    public PotionRecipe highJumpRecipe;
+
     [Header("Active Potion")]
     public PotionRecipe activePot;
 
@@ -29,10 +32,19 @@ public class PlayerInventory : MonoBehaviour
 
     private void Update()
     {
-        if (Keyboard.current != null &&
-            Keyboard.current.tabKey.wasPressedThisFrame)
+        if (Keyboard.current == null)
+            return;
+
+        // Open and close inventory with Tab.
+        if (Keyboard.current.tabKey.wasPressedThisFrame)
         {
             ToggleInventory();
+        }
+
+        // Craft the high-jump potion with C.
+        if (Keyboard.current.cKey.wasPressedThisFrame)
+        {
+            CraftPotion(highJumpRecipe);
         }
     }
 
@@ -55,6 +67,8 @@ public class PlayerInventory : MonoBehaviour
         }
 
         UpdateInventoryUI();
+
+        Debug.Log("Collected " + ingredient);
     }
 
     // Show or hide the inventory.
@@ -106,18 +120,36 @@ public class PlayerInventory : MonoBehaviour
     // Craft a potion if the player has enough ingredients.
     public bool CraftPotion(PotionRecipe recipe)
     {
-        if (!HasIngredients(recipe))
+        if (recipe == null)
         {
-            Debug.Log("Not enough ingredients!");
+            Debug.LogWarning(
+                "No potion recipe assigned!");
             return false;
         }
 
-        // Remove the required ingredients.
+        // Don't overwrite an existing potion.
+        if (activePot != null)
+        {
+            Debug.Log(
+                "You already have an active potion!");
+            return false;
+        }
+
+        // Check ingredient requirements.
+        if (!HasIngredients(recipe))
+        {
+            Debug.Log(
+                "Not enough ingredients to craft " +
+                recipe.potionName);
+            return false;
+        }
+
+        // Consume the required ingredients.
         blueCount -= recipe.blueRequired;
         yellowCount -= recipe.yellowRequired;
         greenCount -= recipe.greenRequired;
 
-        // Set the newly crafted potion as active.
+        // Store the crafted potion.
         activePot = recipe;
 
         Debug.Log("Crafted " + recipe.potionName);
@@ -127,13 +159,13 @@ public class PlayerInventory : MonoBehaviour
         return true;
     }
 
-    // Check whether the player currently has a specific potion.
+    // Check whether the player has a specific potion.
     public bool HasPotion(PotionRecipe recipe)
     {
         return activePot == recipe;
     }
 
-    // Consume the active potion.
+    // Consume and activate the current potion.
     public bool UseActivePotion()
     {
         if (activePot == null)
@@ -163,7 +195,7 @@ public class PlayerInventory : MonoBehaviour
         return true;
     }
 
-    // Consume the potion only if it matches the required recipe.
+    // Use the potion only if it matches the required recipe.
     public bool UsePotionFor(PotionRecipe requiredPotion)
     {
         if (!HasPotion(requiredPotion))
