@@ -1,4 +1,5 @@
 
+
 using UnityEngine;
 using TMPro;
 using UnityEngine.InputSystem;
@@ -11,7 +12,12 @@ public class PlayerInventory : MonoBehaviour
     public int greenCount = 0;
 
     [Header("Potion Recipes")]
-    public PotionRecipe highJumpRecipe;
+    public PotionRecipe[] recipes;
+
+    [Header("Recipe Selection UI")]
+    public TMP_Text recipeText;
+
+    private int selectedRecipeIndex = 0;
 
     [Header("Active Potion")]
     public PotionRecipe activePot;
@@ -28,6 +34,7 @@ public class PlayerInventory : MonoBehaviour
     private void Start()
     {
         UpdateInventoryUI();
+        UpdateRecipeUI();
     }
 
     private void Update()
@@ -35,20 +42,37 @@ public class PlayerInventory : MonoBehaviour
         if (Keyboard.current == null)
             return;
 
-        // Open and close inventory with Tab.
         if (Keyboard.current.tabKey.wasPressedThisFrame)
         {
             ToggleInventory();
         }
 
-        // Craft the high-jump potion with C.
-        if (Keyboard.current.cKey.wasPressedThisFrame)
+        // Change recipe only while inventory is open.
+        if (inventoryOpen)
         {
-            CraftPotion(highJumpRecipe);
+            if (Keyboard.current.aKey.wasPressedThisFrame)
+            {
+                SelectPreviousRecipe();
+            }
+
+            if (Keyboard.current.dKey.wasPressedThisFrame)
+            {
+                SelectNextRecipe();
+            }
+
+            if (Keyboard.current.cKey.wasPressedThisFrame)
+            {
+                CraftSelectedPotion();
+            }
+        }
+
+        // Drink active potion.
+        if (Keyboard.current.qKey.wasPressedThisFrame)
+        {
+            UseActivePotion();
         }
     }
 
-    // Add an ingredient to the inventory.
     public void AddIngredient(IngredientType ingredient)
     {
         switch (ingredient)
@@ -71,7 +95,6 @@ public class PlayerInventory : MonoBehaviour
         Debug.Log("Collected " + ingredient);
     }
 
-    // Show or hide the inventory.
     public void ToggleInventory()
     {
         inventoryOpen = !inventoryOpen;
@@ -82,9 +105,9 @@ public class PlayerInventory : MonoBehaviour
         }
 
         UpdateInventoryUI();
+        UpdateRecipeUI();
     }
 
-    // Update the displayed ingredient counts.
     public void UpdateInventoryUI()
     {
         if (blueText != null)
@@ -99,14 +122,13 @@ public class PlayerInventory : MonoBehaviour
         if (potionText != null)
         {
             if (activePot != null)
-                potionText.text = "Active Potion: " +
-                    activePot.potionName;
+                potionText.text =
+                    "Active Potion: " + activePot.potionName;
             else
                 potionText.text = "Active Potion: None";
         }
     }
 
-    // Check whether the player has enough ingredients.
     public bool HasIngredients(PotionRecipe recipe)
     {
         if (recipe == null)
@@ -117,39 +139,31 @@ public class PlayerInventory : MonoBehaviour
             && greenCount >= recipe.greenRequired;
     }
 
-    // Craft a potion if the player has enough ingredients.
     public bool CraftPotion(PotionRecipe recipe)
     {
         if (recipe == null)
         {
-            Debug.LogWarning(
-                "No potion recipe assigned!");
+            Debug.LogWarning("No recipe assigned!");
             return false;
         }
 
-        // Don't overwrite an existing potion.
         if (activePot != null)
         {
-            Debug.Log(
-                "You already have an active potion!");
+            Debug.Log("You already have an active potion!");
             return false;
         }
 
-        // Check ingredient requirements.
         if (!HasIngredients(recipe))
         {
-            Debug.Log(
-                "Not enough ingredients to craft " +
+            Debug.Log("Not enough ingredients for " +
                 recipe.potionName);
             return false;
         }
 
-        // Consume the required ingredients.
         blueCount -= recipe.blueRequired;
         yellowCount -= recipe.yellowRequired;
         greenCount -= recipe.greenRequired;
 
-        // Store the crafted potion.
         activePot = recipe;
 
         Debug.Log("Crafted " + recipe.potionName);
@@ -159,18 +173,82 @@ public class PlayerInventory : MonoBehaviour
         return true;
     }
 
-    // Check whether the player has a specific potion.
+    public void CraftSelectedPotion()
+    {
+        if (recipes == null || recipes.Length == 0)
+        {
+            Debug.LogWarning("No potion recipes assigned!");
+            return;
+        }
+
+        CraftPotion(recipes[selectedRecipeIndex]);
+    }
+
+    public void SelectNextRecipe()
+    {
+        if (recipes == null || recipes.Length == 0)
+            return;
+
+        selectedRecipeIndex++;
+
+        if (selectedRecipeIndex >= recipes.Length)
+        {
+            selectedRecipeIndex = 0;
+        }
+
+        UpdateRecipeUI();
+    }
+
+    public void SelectPreviousRecipe()
+    {
+        if (recipes == null || recipes.Length == 0)
+            return;
+
+        selectedRecipeIndex--;
+
+        if (selectedRecipeIndex < 0)
+        {
+            selectedRecipeIndex = recipes.Length - 1;
+        }
+
+        UpdateRecipeUI();
+    }
+
+    private void UpdateRecipeUI()
+    {
+        if (recipeText == null)
+            return;
+
+        if (recipes == null || recipes.Length == 0)
+        {
+            recipeText.text = "No recipes available";
+            return;
+        }
+
+        PotionRecipe recipe = recipes[selectedRecipeIndex];
+
+        if (recipe == null)
+        {
+            recipeText.text = "Missing recipe";
+            return;
+        }
+
+        recipeText.text =
+            "Selected Recipe: " + recipe.potionName +
+            "\nA / D: Change Recipe" +
+            "\nC: Craft";
+    }
+
     public bool HasPotion(PotionRecipe recipe)
     {
         return activePot == recipe;
     }
 
-    // Consume and activate the current potion.
     public bool UseActivePotion()
     {
         if (activePot == null)
         {
-            Debug.Log("No active potion to use!");
+            Debug.Log("No active potion!");
             return false;
         }
 
@@ -195,7 +273,6 @@ public class PlayerInventory : MonoBehaviour
         return true;
     }
 
-    // Use the potion only if it matches the required recipe.
     public bool UsePotionFor(PotionRecipe requiredPotion)
     {
         if (!HasPotion(requiredPotion))

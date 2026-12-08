@@ -1,3 +1,4 @@
+
 using UnityEngine;
 
 public class PlayerPotionEffects : MonoBehaviour
@@ -7,11 +8,40 @@ public class PlayerPotionEffects : MonoBehaviour
     public bool fireResistance = false;
 
     private float effectTimer = 0f;
+
     private Vector3 originalScale;
+    private float shrinkOffset = 0f;
+    private bool isShrunk = false;
+
+    private CapsuleCollider capsuleCollider;
+    private SphereCollider sphereCollider;
+
+    private float originalCapsuleHeight;
+    private float originalCapsuleRadius;
+    private Vector3 originalCapsuleCenter;
+
+    private float originalSphereRadius;
+    private Vector3 originalSphereCenter;
 
     private void Awake()
     {
         originalScale = transform.localScale;
+
+        capsuleCollider = GetComponent<CapsuleCollider>();
+        sphereCollider = GetComponent<SphereCollider>();
+
+        if (capsuleCollider != null)
+        {
+            originalCapsuleHeight = capsuleCollider.height;
+            originalCapsuleRadius = capsuleCollider.radius;
+            originalCapsuleCenter = capsuleCollider.center;
+        }
+
+        if (sphereCollider != null)
+        {
+            originalSphereRadius = sphereCollider.radius;
+            originalSphereCenter = sphereCollider.center;
+        }
     }
 
     private void Update()
@@ -32,7 +62,6 @@ public class PlayerPotionEffects : MonoBehaviour
         if (potion == null)
             return;
 
-        // Clear any existing potion effect first.
         ClearEffects();
 
         effectTimer = potion.duration;
@@ -48,12 +77,48 @@ public class PlayerPotionEffects : MonoBehaviour
                 break;
 
             case PotionEffectType.Shrink:
-                transform.localScale =
-                    originalScale * potion.shrinkMultiplier;
+                ApplyShrink(potion.shrinkMultiplier);
                 break;
         }
 
         Debug.Log("Applied potion: " + potion.potionName);
+    }
+
+    private void ApplyShrink(float multiplier)
+    {
+        if (multiplier <= 0f)
+            return;
+
+        transform.localScale = originalScale * multiplier;
+
+        // Keep the bottom of the player near the ground.
+        shrinkOffset =
+            originalScale.y * (1f - multiplier) * 0.5f;
+
+        transform.position -= Vector3.up * shrinkOffset;
+
+        if (capsuleCollider != null)
+        {
+            capsuleCollider.height =
+                originalCapsuleHeight * multiplier;
+
+            capsuleCollider.radius =
+                originalCapsuleRadius * multiplier;
+
+            capsuleCollider.center =
+                originalCapsuleCenter * multiplier;
+        }
+
+        if (sphereCollider != null)
+        {
+            sphereCollider.radius =
+                originalSphereRadius * multiplier;
+
+            sphereCollider.center =
+                originalSphereCenter * multiplier;
+        }
+
+        isShrunk = true;
     }
 
     public void ClearEffects()
@@ -61,7 +126,28 @@ public class PlayerPotionEffects : MonoBehaviour
         jumpMultiplier = 1f;
         fireResistance = false;
 
-        transform.localScale = originalScale;
+        if (isShrunk)
+        {
+            transform.localScale = originalScale;
+
+            transform.position += Vector3.up * shrinkOffset;
+
+            if (capsuleCollider != null)
+            {
+                capsuleCollider.height = originalCapsuleHeight;
+                capsuleCollider.radius = originalCapsuleRadius;
+                capsuleCollider.center = originalCapsuleCenter;
+            }
+
+            if (sphereCollider != null)
+            {
+                sphereCollider.radius = originalSphereRadius;
+                sphereCollider.center = originalSphereCenter;
+            }
+
+            isShrunk = false;
+            shrinkOffset = 0f;
+        }
 
         effectTimer = 0f;
 

@@ -99,15 +99,22 @@ public class PlayerController : MonoBehaviour
     }
 
     // Collect ingredients.
-    void OnTriggerEnter(Collider other)
+    private void OnTriggerEnter(Collider other)
     {
-        if (other.gameObject.CompareTag("PickUp"))
+        // Collect the old PickUp objects for redundency
+        if (other.CompareTag("PickUp"))
         {
             other.gameObject.SetActive(false);
 
             count++;
 
             SetCountText();
+        }
+
+        // Enemy-tagged trigger hazards.
+        if (other.CompareTag("Enemy"))
+        {
+            HandleEnemyHit();
         }
     }
 
@@ -144,24 +151,38 @@ public class PlayerController : MonoBehaviour
         }
     }
 
-    private void OnCollisionEnter(Collision collision)
+    private void HandleEnemyHit()
     {
-        if (collision.gameObject.CompareTag("Enemy"))
+        PlayerPotionEffects effects =
+            GetComponent<PlayerPotionEffects>();
+
+        if (effects != null && effects.HasFireResistance())
         {
-            if (winTextObject != null)
+            Debug.Log("Fire resistance prevented death!");
+            return;
+        }
+
+        if (winTextObject != null)
+        {
+            TextMeshProUGUI winText =
+                winTextObject.GetComponent<TextMeshProUGUI>();
+
+            if (winText != null)
             {
-                TextMeshProUGUI winText =
-                    winTextObject.GetComponent<TextMeshProUGUI>();
-
-                if (winText != null)
-                {
-                    winText.text = "You Lose!";
-                }
-
-                winTextObject.SetActive(true);
+                winText.text = "You Lose!";
             }
 
-            Destroy(gameObject);
+            winTextObject.SetActive(true);
+        }
+
+        Destroy(gameObject);
+    }
+
+    private void OnCollisionEnter(Collision collision)
+    {
+        if (collision.gameObject.CompareTag("Enemy")) // compatabiltiy for new potion effects
+        {
+            HandleEnemyHit();
         }
     }
 
