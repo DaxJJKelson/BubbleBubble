@@ -17,6 +17,6 @@ MonoBehaviour:
   yellowRequired: 1
   greenRequired: 0
   effectType: 0
-  duration: 30
+  duration: 45
   jumpMultiplier: 1.5
   shrinkMultiplier: 0.5
